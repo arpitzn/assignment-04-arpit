@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crowdsec-config
+  namespace: {{ .Values.namespace }}
+data:
+  acquis.yaml: |
+    ---
+    filenames:
+      - /var/log/kong/*.log
+    labels:
+      type: nginx
+    ---
+
+  profiles.yaml: |
+    name: default_ip_remediation
+    filters:
+      - Alert.Remediation == true && Alert.GetScope() == "Ip"
+    decisions:
+      - type: ban
+        duration: {{ .Values.config.banDuration }}
+    on_success: break
+
+  local_api_credentials.yaml: |
+    url: http://localhost:{{ .Values.config.lapiPort }}
+    login: machine_id
+    password: machine_password

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crowdsec-bouncer-config
+  namespace: {{ .Values.namespace }}
+data:
+  crowdsec-bouncer.conf: |
+    -- CrowdSec Bouncer configuration for Kong
+    -- This configuration is loaded by the Kong CrowdSec plugin
+
+    ENABLED=true
+    API_URL=http://crowdsec-lapi.{{ .Values.namespace }}.svc.cluster.local:{{ .Values.config.lapiPort }}
+    API_KEY=crowdsec-kong-bouncer-key
+
+    -- Ban mode: "ban" returns 403, "captcha" shows captcha
+    BOUNCING_ON_TYPE=ban
+
+    -- How often to refresh decisions from LAPI (seconds)
+    CACHE_EXPIRATION=1
+
+    -- Fallback behavior if LAPI is unreachable
+    FALLBACK_REMEDIATION=ban
+
+    -- Log level
+    LOG_LEVEL=info

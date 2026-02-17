@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kong.fullname" . }}-declarative-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "kong.labels" . | nindent 4 }}
+data:
+  kong.yaml: |
+    _format_version: "3.0"
+
+    services:
+      - name: user-service
+        url: http://user-service.{{ .Values.namespace }}.svc.cluster.local:80
+        routes:
+          - name: users-route
+            paths:
+              - /users
+            methods:
+              - GET
+            strip_path: false
+          - name: login-route
+            paths:
+              - /login
+            methods:
+              - POST
+            strip_path: false
+          - name: health-route
+            paths:
+              - /health
+            methods:
+              - GET
+            strip_path: false
+          - name: verify-route
+            paths:
+              - /verify
+            methods:
+              - GET
+            strip_path: false
+
+    consumers:
+      - username: user-service
+        jwt_secrets:
+          - key: {{ .Values.jwt.key | quote }}
+            algorithm: {{ .Values.jwt.algorithm }}
+            secret: {{ .Values.jwt.secret | quote }}
+
+    plugins:
+      - name: jwt
+        route: users-route
+        config:
+          key_claim_name: iss
+          claims_to_verify:
+            - exp
+          run_on_preflight: true
+
+      - name: rate-limiting
+        config:
+          minute: {{ .Values.rateLimiting.minute }}
+          policy: {{ .Values.rateLimiting.policy }}
+          fault_tolerant: true
+          hide_client_headers: false
+          limit_by: {{ .Values.rateLimiting.limitBy }}
+
+      - name: ip-restriction
+        config:
+          allow:
+            {{- range .Values.ipRestriction.allow }}
+            - {{ . | quote }}
+            {{- end }}
+          status: {{ .Values.ipRestriction.status }}
+          message: {{ .Values.ipRestriction.message | quote }}
+
+      {{- if .Values.requestEnricher.enabled }}
+      - name: request-enricher
+        config:
+          header_prefix: {{ .Values.requestEnricher.headerPrefix | quote }}
+          log_enabled: {{ .Values.requestEnricher.logEnabled }}
+      {{- end }}

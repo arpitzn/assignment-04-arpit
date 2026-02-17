@@ -1,0 +1,91 @@
+# Kong Declarative Configuration (DB-less mode)
+# This file defines all services, routes, plugins, and consumers.
+_format_version: "3.0"
+
+# ---------------------------------------------------------------------------
+# Services
+# ---------------------------------------------------------------------------
+services:
+  - name: user-service
+    url: http://user-service.api-platform.svc.cluster.local:80
+    routes:
+      # --- Protected route: GET /users (JWT required) ---
+      - name: users-route
+        paths:
+          - /users
+        methods:
+          - GET
+        strip_path: false
+
+      # --- Public route: POST /login (no JWT) ---
+      - name: login-route
+        paths:
+          - /login
+        methods:
+          - POST
+        strip_path: false
+
+      # --- Public route: GET /health (no JWT) ---
+      - name: health-route
+        paths:
+          - /health
+        methods:
+          - GET
+        strip_path: false
+
+      # --- Public route: GET /verify (no JWT) ---
+      - name: verify-route
+        paths:
+          - /verify
+        methods:
+          - GET
+        strip_path: false
+
+# ---------------------------------------------------------------------------
+# Consumers — represents the user-service as a JWT issuer
+# ---------------------------------------------------------------------------
+consumers:
+  - username: user-service
+    jwt_secrets:
+      - key: user-service-key
+        algorithm: HS256
+        secret: "super-secret-key-change-me-in-production"
+
+# ---------------------------------------------------------------------------
+# Plugins
+# ---------------------------------------------------------------------------
+plugins:
+  # --- JWT authentication (global, selectively bypassed via route plugins) ---
+  - name: jwt
+    route: users-route
+    config:
+      key_claim_name: iss
+      claims_to_verify:
+        - exp
+      run_on_preflight: true
+
+  # --- IP-based rate limiting (global) ---
+  - name: rate-limiting
+    config:
+      minute: 10
+      policy: local
+      fault_tolerant: true
+      hide_client_headers: false
+      limit_by: ip
+
+  # --- IP restriction / whitelisting (global) ---
+  - name: ip-restriction
+    config:
+      allow:
+        - 0.0.0.0/0        # Allow all by default; restrict in production
+        - 10.0.0.0/8        # Internal Kubernetes pod network
+        - 172.16.0.0/12     # Docker bridge network
+        - 192.168.0.0/16    # Local / private network
+      status: 403
+      message: "Your IP address is not allowed"
+
+  # --- Custom Lua plugin: request-enricher ---
+  - name: request-enricher
+    config:
+      header_prefix: "X-Platform"
+      log_enabled: true

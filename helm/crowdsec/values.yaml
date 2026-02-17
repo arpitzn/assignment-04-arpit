@@ -1,0 +1,36 @@
+# Default values for CrowdSec DDoS protection
+
+namespace: api-platform
+
+# CrowdSec LAPI (Local API) agent
+crowdsec:
+  image:
+    repository: crowdsecurity/crowdsec
+    tag: "v1.6.4"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+# CrowdSec Bouncer for Kong
+bouncer:
+  image:
+    repository: crowdsecurity/lua-bouncer-plugin
+    tag: "v1.0.2"
+    pullPolicy: IfNotPresent
+
+# CrowdSec configuration
+config:
+  # Collections to install (scenarios for DDoS detection)
+  collections:
+    - crowdsecurity/http-cve
+    - crowdsecurity/base-http-scenarios
+    - crowdsecurity/http-dos
+  # Ban duration for detected attackers
+  banDuration: "4h"
+  # LAPI listen address
+  lapiPort: 8080

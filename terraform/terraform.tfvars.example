@@ -1,0 +1,9 @@
+# Copy this file to terraform.tfvars and customize values.
+
+cluster_provider   = "kind"                   # "kind" for local, "existing" for remote
+cluster_name       = "api-platform"
+namespace          = "api-platform"
+kubeconfig_path    = "~/.kube/config"
+kubeconfig_context = ""                        # leave empty for current context
+jwt_secret         = "change-me-to-a-strong-random-secret"
+kong_jwt_key       = "user-service-key"

@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kong.fullname" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "kong.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "kong.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kong.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap-declarative.yaml") . | sha256sum }}
+        checksum/plugins: {{ include (print $.Template.BasePath "/configmap-plugins.yaml") . | sha256sum }}
+    spec:
+      containers:
+        - name: kong
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: proxy
+              containerPort: {{ .Values.container.proxyPort }}
+              protocol: TCP
+            - name: admin
+              containerPort: {{ .Values.container.adminPort }}
+              protocol: TCP
+          env:
+            - name: KONG_DATABASE
+              value: {{ .Values.kong.database | quote }}
+            - name: KONG_DECLARATIVE_CONFIG
+              value: {{ .Values.kong.declarativeConfig | quote }}
+            - name: KONG_PROXY_LISTEN
+              value: "0.0.0.0:{{ .Values.container.proxyPort }}"
+            - name: KONG_ADMIN_LISTEN
+              value: "0.0.0.0:{{ .Values.container.adminPort }}"
+            - name: KONG_PLUGINS
+              value: {{ .Values.kong.pluginsBundle | quote }}
+            - name: KONG_LOG_LEVEL
+              value: {{ .Values.kong.logLevel | quote }}
+            {{- if .Values.requestEnricher.enabled }}
+            - name: KONG_LUA_PACKAGE_PATH
+              value: "/opt/kong/custom-plugins/?.lua;/opt/kong/custom-plugins/?/init.lua;;"
+            {{- end }}
+          volumeMounts:
+            - name: kong-config
+              mountPath: /etc/kong
+              readOnly: true
+            {{- if .Values.requestEnricher.enabled }}
+            - name: custom-plugins
+              mountPath: /opt/kong/custom-plugins/kong/plugins/request-enricher
+              readOnly: true
+            {{- end }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.container.proxyPort }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: {{ .Values.container.proxyPort }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: kong-config
+          configMap:
+            name: {{ include "kong.fullname" . }}-declarative-config
+        {{- if .Values.requestEnricher.enabled }}
+        - name: custom-plugins
+          configMap:
+            name: {{ include "kong.fullname" . }}-custom-plugins
+        {{- end }}

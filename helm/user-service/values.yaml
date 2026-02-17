@@ -1,0 +1,44 @@
+# Default values for user-service Helm chart
+
+replicaCount: 2
+
+image:
+  repository: user-service
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 5000
+
+container:
+  port: 5000
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+env:
+  port: "5000"
+  sqliteDbPath: "/data/sqlite.db"
+
+secrets:
+  jwtSecret: "super-secret-key-change-me-in-production"
+  kongJwtKey: "user-service-key"
+
+probes:
+  readiness:
+    path: /health
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  liveness:
+    path: /health
+    initialDelaySeconds: 10
+    periodSeconds: 15
+
+namespace: api-platform

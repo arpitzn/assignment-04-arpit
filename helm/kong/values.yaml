@@ -1,0 +1,62 @@
+# Default values for Kong Gateway Helm chart
+
+replicaCount: 1
+
+image:
+  repository: kong
+  tag: "3.9"
+  pullPolicy: IfNotPresent
+
+service:
+  type: LoadBalancer
+  proxyPort: 8000
+  adminPort: 8001
+
+container:
+  proxyPort: 8000
+  adminPort: 8001
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+namespace: api-platform
+
+# Kong configuration
+kong:
+  database: "off"
+  declarativeConfig: "/etc/kong/kong.yaml"
+  pluginsBundle: "bundled,request-enricher"
+  logLevel: "info"
+
+# JWT configuration (must match user-service secrets)
+jwt:
+  key: "user-service-key"
+  algorithm: "HS256"
+  secret: "super-secret-key-change-me-in-production"
+
+# Rate limiting configuration
+rateLimiting:
+  minute: 10
+  policy: local
+  limitBy: ip
+
+# IP restriction / whitelisting
+ipRestriction:
+  allow:
+    - "0.0.0.0/0"
+    - "10.0.0.0/8"
+    - "172.16.0.0/12"
+    - "192.168.0.0/16"
+  status: 403
+  message: "Your IP address is not allowed"
+
+# Custom Lua plugin settings
+requestEnricher:
+  enabled: true
+  headerPrefix: "X-Platform"
+  logEnabled: true
